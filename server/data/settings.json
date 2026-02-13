@@ -1,0 +1,36 @@
+{
+    "displayName": "Deriverse User",
+    "email": "trader@deriverse.io",
+    "theme": "dark",
+    "currency": "USD ($)",
+    "notifications": {
+        "tradeAlerts": true,
+        "pnlMilestones": true,
+        "systemUpdates": false
+    },
+    "apiKeys": [
+        {
+            "id": "1",
+            "exchange": "Binance",
+            "key": "bin_********4x7a",
+            "status": "Active",
+            "createdAt": "2024-01-15T10:00:00Z"
+        }
+    ],
+    "securityLogs": [
+        {
+            "id": "1",
+            "event": "Login",
+            "location": "Jakarta, ID",
+            "ip": "182.1.22.4",
+            "time": "2 mins ago"
+        },
+        {
+            "id": "2",
+            "event": "API Key Created",
+            "location": "Jakarta, ID",
+            "ip": "182.1.22.4",
+            "time": "1 hour ago"
+        }
+    ]
+}
