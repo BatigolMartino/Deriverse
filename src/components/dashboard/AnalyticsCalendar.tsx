@@ -1,22 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/Card';
 import { useApi } from '../../hooks/useApi';
 import { fetchCalendar, type CalendarDay } from '../../lib/api';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '../../lib/utils';
-
-const CustomTooltip = ({ children, content }: { children: React.ReactNode, content: React.ReactNode }) => (
-    <div className="group relative">
-        {children}
-        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 p-3 bg-popover/95 border border-border rounded-xl text-[10px] text-popover-foreground opacity-0 group-hover:opacity-100 transition-all duration-200 pointer-events-none z-50 whitespace-nowrap shadow-2xl backdrop-blur-md translate-y-2 group-hover:translate-y-0">
-            {content}
-            <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-8 border-transparent border-t-popover/95" />
-        </div>
-    </div>
-);
+import { AnimatePresence, motion } from 'framer-motion';
 
 export const AnalyticsCalendar: React.FC = () => {
     const { data: calendarData, loading } = useApi<CalendarDay[]>(fetchCalendar);
+    const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
     if (loading) return <div className="h-[300px] w-full bg-muted/10 animate-pulse rounded-xl" />;
     if (!calendarData) return null;
@@ -54,31 +46,45 @@ export const AnalyticsCalendar: React.FC = () => {
                         ))}
                     </div>
 
-                    <div className="grid grid-cols-7 gap-1.5">
+                    <div className="grid grid-cols-7 gap-1.5" onMouseLeave={() => setHoveredIndex(null)}>
                         {calendarData.map((day, idx) => (
-                            <CustomTooltip
+                            <div
                                 key={idx}
-                                content={
-                                    <div className="flex flex-col gap-1.5 min-w-[130px]">
-                                        <div className="flex items-center justify-between border-b border-border/50 pb-1.5 mb-1.5">
-                                            <span className="font-black uppercase tracking-widest text-[8px] text-primary">{day.date}</span>
-                                            <span className="text-[8px] font-black px-1.5 py-0.5 rounded bg-muted/50 text-foreground">{day.trades} TRADES</span>
-                                        </div>
-                                        <div className={cn("text-sm font-black italic tracking-tighter flex items-center gap-2", day.pnl >= 0 ? "text-green-500" : "text-red-500")}>
-                                            <span className="text-[10px] opacity-60 not-italic uppercase font-bold">{day.pnl >= 0 ? 'PnL+' : 'PnL-'}</span>
-                                            ${Math.abs(day.pnl).toLocaleString()}
-                                        </div>
-                                        <div className="text-[7px] font-bold uppercase tracking-widest text-muted-foreground/50">Performance metrics verified</div>
-                                    </div>
-                                }
+                                className="relative"
+                                onMouseEnter={() => setHoveredIndex(idx)}
                             >
                                 <div
                                     className={cn(
-                                        "aspect-square rounded-[3px] transition-all hover:scale-[1.25] cursor-crosshair shadow-sm border border-border/10 hover:z-20",
-                                        getIntensity(day.pnl)
+                                        "aspect-square rounded-[3px] transition-all cursor-crosshair shadow-sm border border-border/10",
+                                        getIntensity(day.pnl),
+                                        hoveredIndex === idx && "scale-110 z-20 ring-2 ring-foreground/20"
                                     )}
                                 />
-                            </CustomTooltip>
+                                <AnimatePresence>
+                                    {hoveredIndex === idx && (
+                                        <motion.div
+                                            initial={{ opacity: 0, y: 10, scale: 0.9 }}
+                                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                                            exit={{ opacity: 0, y: 10, scale: 0.9 }}
+                                            transition={{ duration: 0.1 }}
+                                            className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 p-3 bg-popover/95 border border-border rounded-xl text-[10px] text-popover-foreground z-[100] whitespace-nowrap shadow-2xl backdrop-blur-md pointer-events-none"
+                                        >
+                                            <div className="flex flex-col gap-1.5 min-w-[130px]">
+                                                <div className="flex items-center justify-between border-b border-border/50 pb-1.5 mb-1.5">
+                                                    <span className="font-black uppercase tracking-widest text-[8px] text-primary">{day.date}</span>
+                                                    <span className="text-[8px] font-black px-1.5 py-0.5 rounded bg-muted/50 text-foreground">{day.trades} TRADES</span>
+                                                </div>
+                                                <div className={cn("text-sm font-black italic tracking-tighter flex items-center gap-2", day.pnl >= 0 ? "text-green-500" : "text-red-500")}>
+                                                    <span className="text-[10px] opacity-60 not-italic uppercase font-bold">{day.pnl >= 0 ? 'PnL+' : 'PnL-'}</span>
+                                                    ${Math.abs(day.pnl).toLocaleString()}
+                                                </div>
+                                                <div className="text-[7px] font-bold uppercase tracking-widest text-muted-foreground/50">Performance metrics verified</div>
+                                            </div>
+                                            <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-8 border-transparent border-t-popover/95" />
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
+                            </div>
                         ))}
                     </div>
 

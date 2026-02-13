@@ -1,0 +1,17 @@
+[
+    {
+        "id": 1,
+        "symbol": "BTC/USD",
+        "type": "Long",
+        "entry": 42000,
+        "exit": 43500,
+        "size": 0.5,
+        "pnl": 750,
+        "status": "Win",
+        "date": "2024-01-25 14:30",
+        "fees": 12.5,
+        "orderType": "Limit",
+        "duration": "4h 12m",
+        "notes": "Strong bounce"
+    }
+]

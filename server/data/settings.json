@@ -1,7 +1,7 @@
 {
     "displayName": "Deriverse User",
     "email": "trader@deriverse.io",
-    "theme": "dark",
+    "theme": "bright",
     "currency": "USD ($)",
     "notifications": {
         "tradeAlerts": true,

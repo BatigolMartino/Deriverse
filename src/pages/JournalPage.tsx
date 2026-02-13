@@ -1,11 +1,53 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { TradeHistoryTable } from '../components/dashboard/TradeHistoryTable';
-import { Download } from 'lucide-react';
+import { TradeDrawer, type TradeFormData } from '../components/dashboard/TradeDrawer';
+import { Download, Plus } from 'lucide-react';
+import { createTrade, updateTrade, type Trade } from '../lib/api';
+import { useToast } from '../hooks/useToast';
 
 export const JournalPage: React.FC = () => {
+    const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+    const [editingTrade, setEditingTrade] = useState<Trade | undefined>(undefined);
+    const [refreshKey, setRefreshKey] = useState(0); // Trigger table refresh
+    const { showToast } = useToast();
+
     const handleExport = () => {
-        // Trigger actual file download via the backend CSV endpoint
         window.open('/api/export/trades?format=csv', '_blank');
+    };
+
+    const handleAddTrade = () => {
+        setEditingTrade(undefined);
+        setIsDrawerOpen(true);
+    };
+
+    const handleEditTrade = (trade: Trade) => {
+        setEditingTrade(trade);
+        setIsDrawerOpen(true);
+    };
+
+    const handleSaveTrade = async (data: TradeFormData) => {
+        try {
+            const payload = {
+                ...data,
+                entry: Number(data.entry),
+                exit: Number(data.exit),
+                size: Number(data.size),
+                fees: Number(data.fees) || 0,
+            };
+
+            if (editingTrade) {
+                await updateTrade(editingTrade.id, payload);
+                showToast('Trade updated successfully', 'success');
+            } else {
+                await createTrade(payload);
+                showToast('New trade recorded', 'success');
+            }
+            setIsDrawerOpen(false);
+            setRefreshKey(prev => prev + 1); // Refresh table
+        } catch (error) {
+            console.error(error);
+            showToast('Failed to save trade', 'error');
+        }
     };
 
     return (
@@ -19,16 +61,36 @@ export const JournalPage: React.FC = () => {
                         Audited record of all market executions
                     </div>
                 </div>
-                <button
-                    onClick={handleExport}
-                    className="flex items-center gap-2 px-6 py-3 rounded-xl bg-foreground text-background font-bold text-xs uppercase tracking-widest hover:opacity-90 transition-all hover:scale-105 active:scale-95 shadow-xl"
-                >
-                    <Download className="w-4 h-4" />
-                    Export CSV
-                </button>
+
+                <div className="flex items-center gap-3">
+                    <button
+                        onClick={handleAddTrade}
+                        className="flex items-center gap-2 px-6 py-3 rounded-xl bg-primary text-primary-foreground font-bold text-xs uppercase tracking-widest hover:opacity-90 transition-all hover:scale-105 active:scale-95 shadow-xl shadow-primary/20"
+                    >
+                        <Plus className="w-4 h-4" />
+                        New Entry
+                    </button>
+
+                    <button
+                        onClick={handleExport}
+                        className="flex items-center gap-2 px-6 py-3 rounded-xl bg-secondary text-secondary-foreground font-bold text-xs uppercase tracking-widest hover:opacity-90 transition-all hover:scale-105 active:scale-95 shadow-xl"
+                    >
+                        <Download className="w-4 h-4" />
+                        Export
+                    </button>
+                </div>
             </div>
 
-            <TradeHistoryTable />
+            {/* Pass refreshKey to force re-render/re-fetch if needed, or rely on internal hook dependency if we pass it down */}
+            {/* Since TradeHistoryTable uses useApi with its own deps, passing a key prop is the easiest way to force reset */}
+            <TradeHistoryTable key={refreshKey} onEdit={handleEditTrade} onDataChange={() => setRefreshKey(p => p + 1)} />
+
+            <TradeDrawer
+                isOpen={isDrawerOpen}
+                onClose={() => setIsDrawerOpen(false)}
+                onSubmit={handleSaveTrade}
+                initialData={editingTrade}
+            />
         </div>
     );
 };

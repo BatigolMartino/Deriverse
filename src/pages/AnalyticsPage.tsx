@@ -54,9 +54,7 @@ export const AnalyticsPage: React.FC = () => {
                     <TiltWrapper>
                         <StreakTracker />
                     </TiltWrapper>
-                    <TiltWrapper>
-                        <AnalyticsCalendar />
-                    </TiltWrapper>
+                    <AnalyticsCalendar />
                 </div>
             </div>
 

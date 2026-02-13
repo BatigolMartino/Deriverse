@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bell, User, Calendar, Wallet, ChevronDown, LogOut, CheckCircle, Info, AlertTriangle, Search } from 'lucide-react';
+import { Bell, User, Calendar, Wallet, ChevronDown, LogOut, CheckCircle, Info, AlertTriangle, Search, Maximize, Minimize } from 'lucide-react';
 import { WalletModal } from './WalletModal';
 import { cn } from '../../lib/utils';
 
@@ -22,6 +22,10 @@ export const Header: React.FC = () => {
     const [selectedRange, setSelectedRange] = useState('Last 30 Days');
     const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
     const [notifications, setNotifications] = useState(notificationsData);
+
+    const markAllRead = () => {
+        setNotifications((prev) => prev.map(n => ({ ...n, unread: false })));
+    };
 
     // Refs for click-outside detection
     const dateRangeRef = useRef<HTMLDivElement>(null);
@@ -53,9 +57,27 @@ export const Header: React.FC = () => {
 
     const unreadCount = notifications.filter(n => n.unread).length;
 
-    const markAllRead = () => {
-        setNotifications(notifications.map(n => ({ ...n, unread: false })));
+    // Fullscreen Logic
+    const [isFullscreen, setIsFullscreen] = useState(false);
+
+    const toggleFullscreen = () => {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen();
+            setIsFullscreen(true);
+        } else {
+            document.exitFullscreen();
+            setIsFullscreen(false);
+        }
     };
+
+    // Sync state if user exits via ESC
+    useEffect(() => {
+        const handleFullscreenChange = () => {
+            setIsFullscreen(!!document.fullscreenElement);
+        };
+        document.addEventListener('fullscreenchange', handleFullscreenChange);
+        return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    }, []);
 
     return (
         <>
@@ -81,6 +103,15 @@ export const Header: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-6">
+                    {/* Fullscreen Toggle */}
+                    <button
+                        onClick={toggleFullscreen}
+                        className="p-3 rounded-full border border-border bg-muted/20 hover:bg-muted/50 text-muted-foreground hover:text-foreground transition-all cursor-pointer group hidden md:flex"
+                        title={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
+                    >
+                        {isFullscreen ? <Minimize className="w-5 h-5" /> : <Maximize className="w-5 h-5" />}
+                    </button>
+
                     {/* Date Range Selector */}
                     <div className="relative" ref={dateRangeRef}>
                         <button

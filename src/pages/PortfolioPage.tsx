@@ -35,70 +35,68 @@ export const PortfolioPage: React.FC = () => {
             </div>
 
             <div className="grid gap-6 lg:grid-cols-2">
-                <TiltWrapper>
-                    <Card className="h-full group overflow-hidden relative">
-                        <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-purple-500/20 to-transparent" />
-                        <CardHeader>
-                            <CardTitle className="text-sm font-bold uppercase tracking-[0.2em] text-muted-foreground group-hover:text-foreground transition-colors flex items-center gap-2">
-                                <Target className="w-4 h-4 text-purple-500" />
-                                Asset Distribution
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="h-[320px] w-full relative">
-                                <ResponsiveContainer width="100%" height="100%">
-                                    <PieChart>
-                                        <Pie
-                                            data={data.allocation}
-                                            cx="50%"
-                                            cy="50%"
-                                            innerRadius={85}
-                                            outerRadius={120}
-                                            paddingAngle={8}
-                                            dataKey="value"
-                                            stroke="none"
-                                        >
-                                            {data.allocation.map((entry, index) => (
-                                                <Cell key={`cell-${index}`} fill={entry.color} className="hover:opacity-80 transition-opacity outline-none" />
-                                            ))}
-                                        </Pie>
-                                        <Tooltip
-                                            contentStyle={{
-                                                borderRadius: '16px',
-                                                backgroundColor: 'rgba(0,0,0,0.95)',
-                                                border: '1px solid rgba(255,255,255,0.1)',
-                                                backdropFilter: 'blur(10px)',
-                                                fontSize: '11px',
-                                                fontWeight: 'bold',
-                                                boxShadow: '0 20px 40px rgba(0,0,0,0.5)'
-                                            }}
-                                            itemStyle={{ color: 'white' }}
+                <Card className="h-full group overflow-hidden relative">
+                    <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-purple-500/20 to-transparent" />
+                    <CardHeader>
+                        <CardTitle className="text-sm font-bold uppercase tracking-[0.2em] text-muted-foreground group-hover:text-foreground transition-colors flex items-center gap-2">
+                            <Target className="w-4 h-4 text-purple-500" />
+                            Asset Distribution
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="h-[320px] w-full relative">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <PieChart>
+                                    <Pie
+                                        data={data.allocation}
+                                        cx="50%"
+                                        cy="50%"
+                                        innerRadius={85}
+                                        outerRadius={120}
+                                        paddingAngle={8}
+                                        dataKey="value"
+                                        stroke="none"
+                                    >
+                                        {data.allocation.map((entry, index) => (
+                                            <Cell key={`cell-${index}`} fill={entry.color} className="hover:opacity-80 transition-opacity outline-none" />
+                                        ))}
+                                    </Pie>
+                                    <Tooltip
+                                        contentStyle={{
+                                            borderRadius: '16px',
+                                            backgroundColor: 'rgba(0,0,0,0.95)',
+                                            border: '1px solid rgba(255,255,255,0.1)',
+                                            backdropFilter: 'blur(10px)',
+                                            fontSize: '11px',
+                                            fontWeight: 'bold',
+                                            boxShadow: '0 20px 40px rgba(0,0,0,0.5)'
+                                        }}
+                                        itemStyle={{ color: 'white' }}
+                                    />
+                                </PieChart>
+                            </ResponsiveContainer>
+                            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                                <span className="text-[10px] text-muted-foreground uppercase tracking-[0.3em] font-black">Holdings</span>
+                                <span className="text-2xl font-black italic text-foreground tracking-tighter">{data.holdings.length} Assets</span>
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3 mt-6">
+                            {data.allocation.map((item) => (
+                                <div key={item.name} className="flex items-center justify-between p-3 rounded-xl bg-muted/20 border border-border group-hover:border-primary/20 transition-all">
+                                    <div className="flex items-center gap-3">
+                                        { /* Dynamic background color handled via motion to avoid inline style warnings */}
+                                        <motion.div
+                                            animate={{ backgroundColor: item.color }}
+                                            className="w-2 h-2 rounded-full"
                                         />
-                                    </PieChart>
-                                </ResponsiveContainer>
-                                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                                    <span className="text-[10px] text-muted-foreground uppercase tracking-[0.3em] font-black">Holdings</span>
-                                    <span className="text-2xl font-black italic text-foreground tracking-tighter">{data.holdings.length} Assets</span>
-                                </div>
-                            </div>
-                            <div className="grid grid-cols-2 gap-3 mt-6">
-                                {data.allocation.map((item) => (
-                                    <div key={item.name} className="flex items-center justify-between p-3 rounded-xl bg-muted/20 border border-border group-hover:border-primary/20 transition-all">
-                                        <div className="flex items-center gap-3">
-                                            { /* Dynamic background color handled via motion to avoid inline style warnings */}
-                                            <motion.div
-                                                animate={{ backgroundColor: item.color }}
-                                                className="w-2 h-2 rounded-full"
-                                            />
-                                            <span className="text-[10px] font-black text-foreground/70 uppercase tracking-widest">{item.name}</span>
-                                        </div>
-                                        <span className="text-xs font-black italic text-foreground">{item.value}%</span>
+                                        <span className="text-[10px] font-black text-foreground/70 uppercase tracking-widest">{item.name}</span>
                                     </div>
-                                ))}
-                            </div>
-                        </CardContent>
-                    </Card>
-                </TiltWrapper>
+                                    <span className="text-xs font-black italic text-foreground">{item.value}%</span>
+                                </div>
+                            ))}
+                        </div>
+                    </CardContent>
+                </Card>
 
                 <div className="space-y-6">
                     <TiltWrapper>

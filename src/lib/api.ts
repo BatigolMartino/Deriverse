@@ -167,6 +167,41 @@ export const fetchTrades = (params?: { search?: string; sort?: string; order?: s
     return apiFetchPaginated<Trade[]>(`/trades${qs ? `?${qs}` : ''}`);
 };
 
+export interface CreateTradeDTO {
+    symbol: string;
+    type: 'Long' | 'Short';
+    entry: number;
+    exit: number;
+    size: number;
+    fees?: number;
+    date: string;
+    notes?: string;
+    status?: 'Win' | 'Loss' | 'Break-even' | 'Open' | string;
+}
+
+export const createTrade = (data: CreateTradeDTO) =>
+    apiFetch<Trade>('/trades', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+    });
+
+export const updateTrade = (id: number, updates: Partial<CreateTradeDTO>) =>
+    apiFetch<Trade>(`/trades/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates),
+    });
+
+export const deleteTrade = (id: number) =>
+    apiFetch<{ success: true }>(`/trades/${id}`, {
+        method: 'DELETE',
+    });
+
+export const resetPortfolio = () =>
+    apiFetch<any>('/portfolio/reset');
+
+
 export const updateTradeNotes = (id: number, notes: string) =>
     apiFetch<Trade>(`/trades/${id}/notes`, {
         method: 'POST',

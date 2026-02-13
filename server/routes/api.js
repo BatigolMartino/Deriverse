@@ -1,11 +1,11 @@
 // ============================================
 // Deriverse Trading Analytics — Express API Routes
-// All metrics dynamically computed from trade data
+// Professional Architecture: Routes -> Services -> JSON Store
 // ============================================
 
 import { Router } from 'express';
-import trades from '../data/trades.js';
-import portfolio from '../data/portfolio.js';
+import { TradeService } from '../services/tradeService.js';
+import { PortfolioService } from '../services/portfolioService.js';
 import {
     computeStats,
     generatePnLHistory,
@@ -36,7 +36,6 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // On Vercel, the filesystem is read-only except /tmp.
-// Try /tmp first (Vercel), then fall back to local data dir.
 const isVercel = !!process.env.VERCEL;
 const SETTINGS_PATH = isVercel
     ? '/tmp/deriverse-settings.json'
@@ -44,7 +43,7 @@ const SETTINGS_PATH = isVercel
 
 const router = Router();
 
-// ─── Default settings (used when no saved file exists) ───────────
+// ─── Default settings ────────────────────────────────────────────
 const DEFAULT_SETTINGS = {
     displayName: 'Deriverse User',
     email: 'trader@deriverse.io',
@@ -61,7 +60,6 @@ function loadSettings() {
         const data = fs.readFileSync(SETTINGS_PATH, 'utf8');
         return JSON.parse(data);
     } catch {
-        // On Vercel cold start or first run: seed from bundled settings or defaults
         if (!isVercel) {
             try {
                 const bundled = fs.readFileSync(path.join(__dirname, '../data/settings.json'), 'utf8');
@@ -81,12 +79,6 @@ function saveSettings(settings) {
 }
 
 // ─── Helper: filter trades by optional date range ────────────────
-/**
- * Filters trades by optional ?from= and ?to= query params.
- * @param {Array} tradeList - Full trade list
- * @param {Object} query - Express req.query
- * @returns {Array} Filtered trades
- */
 function filterByDateRange(tradeList, query) {
     let result = [...tradeList];
     const { from, to } = query;
@@ -105,8 +97,8 @@ function filterByDateRange(tradeList, query) {
 // DASHBOARD
 // ═══════════════════════════════════════════════════════════════════
 
-/** GET /api/dashboard/summary — KPI summary cards */
 router.get('/dashboard/summary', validateDateRange, (req, res) => {
+    const trades = TradeService.getAll();
     const filtered = filterByDateRange(trades, req.query);
     const stats = computeStats(filtered);
     res.json({
@@ -120,8 +112,8 @@ router.get('/dashboard/summary', validateDateRange, (req, res) => {
     });
 });
 
-/** GET /api/dashboard/risk-metrics — Advanced risk metrics (all dynamically computed) */
 router.get('/dashboard/risk-metrics', validateDateRange, (req, res) => {
+    const trades = TradeService.getAll();
     const filtered = filterByDateRange(trades, req.query);
     const stats = computeStats(filtered);
     res.json({
@@ -139,26 +131,26 @@ router.get('/dashboard/risk-metrics', validateDateRange, (req, res) => {
     });
 });
 
-/** GET /api/dashboard/pnl-history — Cumulative PnL (generated from trades) */
 router.get('/dashboard/pnl-history', validateDateRange, (req, res) => {
+    const trades = TradeService.getAll();
     const filtered = filterByDateRange(trades, req.query);
     res.json({ success: true, data: generatePnLHistory(filtered) });
 });
 
-/** GET /api/dashboard/drawdown — Drawdown % history (generated from trades) */
 router.get('/dashboard/drawdown', validateDateRange, (req, res) => {
+    const trades = TradeService.getAll();
     const filtered = filterByDateRange(trades, req.query);
     res.json({ success: true, data: generateDrawdownHistory(filtered) });
 });
 
-/** GET /api/dashboard/time-performance — Hourly PnL buckets */
 router.get('/dashboard/time-performance', validateDateRange, (req, res) => {
+    const trades = TradeService.getAll();
     const filtered = filterByDateRange(trades, req.query);
     res.json({ success: true, data: generateTimePerformance(filtered) });
 });
 
-/** GET /api/dashboard/long-short-ratio — Long vs Short distribution */
 router.get('/dashboard/long-short-ratio', validateDateRange, (req, res) => {
+    const trades = TradeService.getAll();
     const filtered = filterByDateRange(trades, req.query);
     const stats = computeStats(filtered);
     res.json({
@@ -170,8 +162,8 @@ router.get('/dashboard/long-short-ratio', validateDateRange, (req, res) => {
     });
 });
 
-/** GET /api/dashboard/recent-trades — Last 5 trades */
 router.get('/dashboard/recent-trades', (_req, res) => {
+    const trades = TradeService.getAll();
     const sorted = [...trades].sort((a, b) => new Date(b.date) - new Date(a.date));
     const recent = sorted.slice(0, 5).map(({ id, symbol, type, entry, exit, size, pnl, status, date }) => ({
         id, symbol, type, entry, exit, size, pnl, status, date,
@@ -179,8 +171,8 @@ router.get('/dashboard/recent-trades', (_req, res) => {
     res.json({ success: true, data: recent });
 });
 
-/** GET /api/dashboard/fees — Fee composition & order type performance */
 router.get('/dashboard/fees', validateDateRange, (req, res) => {
+    const trades = TradeService.getAll();
     const filtered = filterByDateRange(trades, req.query);
 
     const makerFees = filtered.filter(t => t.orderType === 'Limit').reduce((s, t) => s + t.fees, 0);
@@ -215,30 +207,12 @@ router.get('/dashboard/fees', validateDateRange, (req, res) => {
 // TRADES / JOURNAL
 // ═══════════════════════════════════════════════════════════════════
 
-/** GET /api/trades — Paginated, searchable, sortable trade list */
 router.get('/trades', validateTradeQuery, (req, res) => {
-    let result = [...trades];
     const { search, sort, order, page, limit } = req.query;
 
-    // Search / filter
-    if (search) {
-        const term = String(search).toLowerCase();
-        result = result.filter(t =>
-            t.symbol.toLowerCase().includes(term) ||
-            t.status.toLowerCase().includes(term) ||
-            t.type.toLowerCase().includes(term)
-        );
-    }
-
-    // Sort
-    if (sort) {
-        const dir = order === 'desc' ? -1 : 1;
-        result.sort((a, b) => {
-            if (a[sort] < b[sort]) return -1 * dir;
-            if (a[sort] > b[sort]) return 1 * dir;
-            return 0;
-        });
-    }
+    // Service handles basic filtering/sorting if passed, 
+    // but here we might do more specific pagination on the result
+    let result = TradeService.getAll({ search, sort, order });
 
     // Pagination
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
@@ -254,18 +228,51 @@ router.get('/trades', validateTradeQuery, (req, res) => {
     });
 });
 
-/** POST /api/trades/:id/notes — Update notes for a trade */
+/** POST /api/trades — Create a new trade */
+router.post('/trades', (req, res) => {
+    try {
+        const newTrade = TradeService.create(req.body);
+        res.json({ success: true, data: newTrade });
+    } catch (err) {
+        res.status(400).json({ success: false, error: { code: 'CREATE_FAILED', message: err.message } });
+    }
+});
+
+/** PUT /api/trades/:id — Update a trade */
+router.put('/trades/:id', validateIdParam, (req, res) => {
+    try {
+        const updated = TradeService.update(req.params.id, req.body);
+        if (!updated) {
+            return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Trade not found' } });
+        }
+        res.json({ success: true, data: updated });
+    } catch (err) {
+        res.status(400).json({ success: false, error: { code: 'UPDATE_FAILED', message: err.message } });
+    }
+});
+
+/** DELETE /api/trades/:id — Delete a trade */
+router.delete('/trades/:id', validateIdParam, (req, res) => {
+    try {
+        const deleted = TradeService.delete(req.params.id);
+        if (!deleted) {
+            return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Trade not found' } });
+        }
+        res.json({ success: true, data: { success: true } });
+    } catch (err) {
+        res.status(400).json({ success: false, error: { code: 'DELETE_FAILED', message: err.message } });
+    }
+});
+
 router.post('/trades/:id/notes', validateIdParam, validateTradeNotes, (req, res) => {
-    const id = parseInt(req.params.id, 10);
-    const trade = trades.find(t => t.id === id);
-    if (!trade) {
+    const updated = TradeService.update(req.params.id, { notes: req.body.notes });
+    if (!updated) {
         return res.status(404).json({
             success: false,
             error: { code: 'NOT_FOUND', message: 'Trade not found' },
         });
     }
-    trade.notes = req.body.notes || '';
-    res.json({ success: true, data: trade });
+    res.json({ success: true, data: updated });
 });
 
 
@@ -273,9 +280,12 @@ router.post('/trades/:id/notes', validateIdParam, validateTradeNotes, (req, res)
 // PORTFOLIO
 // ═══════════════════════════════════════════════════════════════════
 
-/** GET /api/portfolio — Portfolio overview, allocation & holdings */
 router.get('/portfolio', (_req, res) => {
-    res.json({ success: true, data: portfolio });
+    res.json({ success: true, data: PortfolioService.get() });
+});
+
+router.get('/portfolio/reset', (_req, res) => {
+    res.json({ success: true, data: PortfolioService.reset() });
 });
 
 
@@ -283,35 +293,35 @@ router.get('/portfolio', (_req, res) => {
 // ANALYTICS
 // ═══════════════════════════════════════════════════════════════════
 
-/** GET /api/analytics/symbol-performance — PnL by symbol (dynamic) */
 router.get('/analytics/symbol-performance', validateDateRange, (req, res) => {
+    const trades = TradeService.getAll();
     const filtered = filterByDateRange(trades, req.query);
     res.json({ success: true, data: generateSymbolPerformance(filtered) });
 });
 
-/** GET /api/analytics/calendar — Daily PnL heatmap data */
 router.get('/analytics/calendar', validateDateRange, (req, res) => {
+    const trades = TradeService.getAll();
     const filtered = filterByDateRange(trades, req.query);
     res.json({ success: true, data: generateCalendarData(filtered) });
 });
 
-/** GET /api/analytics/streaks — Win/loss streak data */
 router.get('/analytics/streaks', (_req, res) => {
+    const trades = TradeService.getAll();
     res.json({ success: true, data: computeStreaks(trades) });
 });
 
-/** GET /api/analytics/risk-score — Composite risk score (0–100) */
 router.get('/analytics/risk-score', (_req, res) => {
+    const trades = TradeService.getAll();
     res.json({ success: true, data: computeRiskScore(trades) });
 });
 
-/** GET /api/analytics/ai-insights — AI-generated trading tips */
 router.get('/analytics/ai-insights', (_req, res) => {
+    const trades = TradeService.getAll();
     res.json({ success: true, data: generateAIInsights(trades) });
 });
 
-/** GET /api/analytics/correlation — Cross-symbol correlation matrix */
 router.get('/analytics/correlation', (_req, res) => {
+    const trades = TradeService.getAll();
     res.json({ success: true, data: generateCorrelation(trades) });
 });
 
@@ -320,8 +330,8 @@ router.get('/analytics/correlation', (_req, res) => {
 // EXPORT
 // ═══════════════════════════════════════════════════════════════════
 
-/** GET /api/export/trades — CSV export of trade history */
 router.get('/export/trades', (req, res) => {
+    const trades = TradeService.getAll();
     const format = req.query.format || 'csv';
     if (format === 'csv') {
         res.setHeader('Content-Type', 'text/csv');
@@ -339,7 +349,6 @@ router.get('/export/trades', (req, res) => {
 
 let connectedWallet = null;
 
-/** POST /api/wallet/connect — Simulate wallet connection */
 router.post('/wallet/connect', validateWalletConnect, (req, res) => {
     const { walletName } = req.body;
     const address = walletName === 'Phantom'
@@ -352,13 +361,11 @@ router.post('/wallet/connect', validateWalletConnect, (req, res) => {
     res.json({ success: true, data: { wallet: connectedWallet } });
 });
 
-/** POST /api/wallet/disconnect — Simulate wallet disconnect */
 router.post('/wallet/disconnect', (_req, res) => {
     connectedWallet = null;
     res.json({ success: true, data: null });
 });
 
-/** GET /api/wallet/status — Current wallet connection status */
 router.get('/wallet/status', (_req, res) => {
     res.json({ success: true, data: { connected: !!connectedWallet, wallet: connectedWallet } });
 });
@@ -368,7 +375,6 @@ router.get('/wallet/status', (_req, res) => {
 // NOTIFICATIONS
 // ═══════════════════════════════════════════════════════════════════
 
-/** GET /api/notifications — Notification feed */
 router.get('/notifications', (_req, res) => {
     res.json({
         success: true,
@@ -387,13 +393,11 @@ router.get('/notifications', (_req, res) => {
 // USER SETTINGS & SECURITY
 // ═══════════════════════════════════════════════════════════════════
 
-/** GET /api/user/settings — Fetch current settings */
 router.get('/user/settings', (_req, res) => {
     const settings = loadSettings();
     res.json({ success: true, data: settings });
 });
 
-/** PUT /api/user/settings — Update settings */
 router.put('/user/settings', validateUserSettings, (req, res) => {
     const settings = loadSettings();
     const updated = { ...settings, ...req.body };
@@ -401,13 +405,11 @@ router.put('/user/settings', validateUserSettings, (req, res) => {
     res.json({ success: true, data: updated });
 });
 
-/** GET /api/user/security-logs — Fetch login/activity logs */
 router.get('/user/security-logs', (_req, res) => {
     const settings = loadSettings();
     res.json({ success: true, data: settings.securityLogs || [] });
 });
 
-/** POST /api/user/api-keys — Add new API key */
 router.post('/user/api-keys', validateApiKey, (req, res) => {
     const { exchange, key } = req.body;
     const settings = loadSettings();
@@ -422,7 +424,6 @@ router.post('/user/api-keys', validateApiKey, (req, res) => {
 
     settings.apiKeys = [...(settings.apiKeys || []), newKey];
 
-    // Add security log
     const newLog = {
         id: Date.now().toString(),
         event: `API Key Added (${exchange})`,
@@ -436,7 +437,6 @@ router.post('/user/api-keys', validateApiKey, (req, res) => {
     res.json({ success: true, data: newKey });
 });
 
-/** DELETE /api/user/api-keys/:id — Remove API key */
 router.delete('/user/api-keys/:id', (req, res) => {
     const { id } = req.params;
     const settings = loadSettings();
@@ -448,7 +448,6 @@ router.delete('/user/api-keys/:id', (req, res) => {
 
     settings.apiKeys = settings.apiKeys.filter(k => k.id !== id);
 
-    // Add security log
     const newLog = {
         id: Date.now().toString(),
         event: `API Key Removed (${removedKey.exchange})`,
