@@ -29,15 +29,27 @@ export function ThemeProvider({
         () => (localStorage.getItem(storageKey) as Theme) || defaultTheme
     );
 
+    const updateThemeColor = (color: string) => {
+        let meta = document.querySelector('meta[name="theme-color"]');
+        if (!meta) {
+            meta = document.createElement('meta');
+            meta.setAttribute('name', 'theme-color');
+            document.head.appendChild(meta);
+        }
+        meta.setAttribute('content', color);
+    };
+
     useEffect(() => {
         const root = window.document.documentElement;
         root.classList.remove('light', 'dark');
 
         if (theme === 'bright') {
             root.setAttribute('data-theme', 'bright');
+            updateThemeColor('#ffffff');
         } else {
             root.removeAttribute('data-theme');
             root.classList.add('dark');
+            updateThemeColor('#000000');
         }
     }, [theme]);
 
@@ -56,6 +68,7 @@ export function ThemeProvider({
     );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useTheme = () => {
     const context = useContext(ThemeProviderContext);
 

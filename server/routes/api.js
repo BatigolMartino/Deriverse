@@ -34,26 +34,41 @@ import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const SETTINGS_PATH = path.join(__dirname, '../data/settings.json');
+
+// On Vercel, the filesystem is read-only except /tmp.
+// Try /tmp first (Vercel), then fall back to local data dir.
+const isVercel = !!process.env.VERCEL;
+const SETTINGS_PATH = isVercel
+    ? '/tmp/deriverse-settings.json'
+    : path.join(__dirname, '../data/settings.json');
 
 const router = Router();
+
+// ─── Default settings (used when no saved file exists) ───────────
+const DEFAULT_SETTINGS = {
+    displayName: 'Deriverse User',
+    email: 'trader@deriverse.io',
+    theme: 'Dark',
+    currency: 'USD ($)',
+    notifications: { tradeAlerts: true, pnlMilestones: true, systemUpdates: false },
+    apiKeys: [],
+    securityLogs: []
+};
 
 // ─── Helper: Persistent Settings ─────────────────────────────────
 function loadSettings() {
     try {
         const data = fs.readFileSync(SETTINGS_PATH, 'utf8');
         return JSON.parse(data);
-    } catch (err) {
-        console.error('Error loading settings:', err);
-        return {
-            displayName: 'Deriverse User',
-            email: 'trader@deriverse.io',
-            theme: 'Dark',
-            currency: 'USD ($)',
-            notifications: { tradeAlerts: true, pnlMilestones: true, systemUpdates: false },
-            apiKeys: [],
-            securityLogs: []
-        };
+    } catch {
+        // On Vercel cold start or first run: seed from bundled settings or defaults
+        if (!isVercel) {
+            try {
+                const bundled = fs.readFileSync(path.join(__dirname, '../data/settings.json'), 'utf8');
+                return JSON.parse(bundled);
+            } catch { /* fall through */ }
+        }
+        return { ...DEFAULT_SETTINGS };
     }
 }
 
@@ -61,7 +76,7 @@ function saveSettings(settings) {
     try {
         fs.writeFileSync(SETTINGS_PATH, JSON.stringify(settings, null, 4));
     } catch (err) {
-        console.error('Error saving settings:', err);
+        console.error('Error saving settings:', err.message);
     }
 }
 
